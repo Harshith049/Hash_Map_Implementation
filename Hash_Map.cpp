@@ -148,7 +148,311 @@ public:
 ///---------------------- DO NOT TOUCH/MODIFY ABOVE THIS LINE, IT'S FOR YOUR REFERENCE ----------------------///
 ///------------------ IF YOU DO SO THE CURSE OF KING MIDUS WILL TURN IT INTO BROKEN CODE :P------------------///
 
+// LinkedList Implementation
 
+template <typename KeyType, typename ValueType>
+LinkedList<KeyType, ValueType>::LinkedList() : head(nullptr), n(0) {}
+
+template <typename KeyType, typename ValueType>
+LinkedList<KeyType, ValueType>::~LinkedList() {
+    clear();
+}
+
+template <typename KeyType, typename ValueType>
+LinkedList<KeyType, ValueType>::LinkedList(const LinkedList &other) : head(nullptr), n(0) {
+    if (!other.head) return;
+    
+    head = new Node{other.head->key, other.head->value, nullptr};
+    Node* curr = head;
+    Node* other_curr = other.head->next;
+    
+    while (other_curr) {
+        curr->next = new Node{other_curr->key, other_curr->value, nullptr};
+        curr = curr->next;
+        other_curr = other_curr->next;
+    }
+    n = other.n;
+}
+
+template <typename KeyType, typename ValueType>
+LinkedList<KeyType, ValueType>::LinkedList(LinkedList &&other) noexcept : head(other.head), n(other.n) {
+    other.head = nullptr;
+    other.n = 0;
+}
+
+template <typename KeyType, typename ValueType>
+LinkedList<KeyType, ValueType>& LinkedList<KeyType, ValueType>::operator=(const LinkedList &other) {
+    if (this == &other) return *this;
+    clear();
+    
+    if (other.head) {
+        head = new Node{other.head->key, other.head->value, nullptr};
+        Node* curr = head;
+        Node* other_curr = other.head->next;
+        
+        while (other_curr) {
+            curr->next = new Node{other_curr->key, other_curr->value, nullptr};
+            curr = curr->next;
+            other_curr = other_curr->next;
+        }
+        n = other.n;
+    }
+    return *this;
+}
+
+template <typename KeyType, typename ValueType>
+LinkedList<KeyType, ValueType>& LinkedList<KeyType, ValueType>::operator=(LinkedList &&other) noexcept {
+    if (this == &other) return *this;
+    clear();
+    
+    head = other.head;
+    n = other.n;
+    
+    other.head = nullptr;
+    other.n = 0;
+    
+    return *this;
+}
+
+template <typename KeyType, typename ValueType>
+void LinkedList<KeyType, ValueType>::insert(const KeyType &key, const ValueType &value) {
+    if (contains(key)) return;
+    
+    Node* newNode = new Node{key, value, head};
+    head = newNode;
+    n++;
+}
+
+template <typename KeyType, typename ValueType>
+void LinkedList<KeyType, ValueType>::erase(const KeyType &key) {
+    Node* prev = nullptr;
+    Node* curr = head;
+    
+    while (curr) {
+        if (curr->key == key) {
+            if (prev) {
+                prev->next = curr->next;
+            } else {
+                head = curr->next;
+            }
+            delete curr;
+            n--;
+            return;
+        }
+        prev = curr;
+        curr = curr->next;
+    }
+}
+
+template <typename KeyType, typename ValueType>
+void LinkedList<KeyType, ValueType>::clear() {
+    while (head) {
+        Node* temp = head;
+        head = head->next;
+        delete temp;
+    }
+    n = 0;
+}
+
+template <typename KeyType, typename ValueType>
+const ValueType& LinkedList<KeyType, ValueType>::at(const KeyType &key) const {
+    Node* curr = head;
+    while (curr) {
+        if (curr->key == key) return curr->value;
+        curr = curr->next;
+    }
+    throw std::out_of_range("Key not found in LinkedList");
+}
+
+template <typename KeyType, typename ValueType>
+ValueType& LinkedList<KeyType, ValueType>::at(const KeyType &key) {
+    Node* curr = head;
+    while (curr) {
+        if (curr->key == key) return curr->value;
+        curr = curr->next;
+    }
+    throw std::out_of_range("Key not found in LinkedList");
+}
+
+template <typename KeyType, typename ValueType>
+ValueType* LinkedList<KeyType, ValueType>::find(const KeyType &key) {
+    Node* curr = head;
+    while (curr) {
+        if (curr->key == key) return &(curr->value);
+        curr = curr->next;
+    }
+    return nullptr;
+}
+
+template <typename KeyType, typename ValueType>
+bool LinkedList<KeyType, ValueType>::operator==(const LinkedList &other) const {
+    if (n != other.n) return false;
+    
+    for (Node* curr = head; curr != nullptr; curr = curr->next) {
+        bool found = false;
+        for (Node* o_curr = other.head; o_curr != nullptr; o_curr = o_curr->next) {
+            if (o_curr->key == curr->key) {
+                if (o_curr->value == curr->value) found = true;
+                break;
+            }
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
+template <typename KeyType, typename ValueType>
+bool LinkedList<KeyType, ValueType>::operator!=(const LinkedList &other) const {
+    return !(*this == other);
+}
+
+template <typename KeyType, typename ValueType>
+bool LinkedList<KeyType, ValueType>::contains(const KeyType &key) const {
+    Node* curr = head;
+    while (curr) {
+        if (curr->key == key) return true;
+        curr = curr->next;
+    }
+    return false;
+}
+
+template <typename KeyType, typename ValueType>
+size_t LinkedList<KeyType, ValueType>::size() const {
+    return n;
+}
+
+
+// HashFunctor Explicit Specializations
+
+template <>
+inline size_t HashFunctor<int>::operator()(int Key) const {
+    return static_cast<size_t>(Key);
+}
+
+template <>
+inline size_t HashFunctor<float>::operator()(float Key) const {
+    union { float f; size_t i; } u;
+    u.i = 0; 
+    u.f = Key;
+    return u.i;
+}
+
+template <>
+inline size_t HashFunctor<std::string>::operator()(std::string Key) const {
+    size_t h = 5381;
+    for (char c : Key) {
+        h = ((h << 5) + h) + c; 
+    }
+    return h;
+}
+
+
+// HashMap Implementation
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+HashMap<N, KeyType, ValueType, HashFunc>::HashMap() {
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+HashMap<N, KeyType, ValueType, HashFunc>::~HashMap() {
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+HashMap<N, KeyType, ValueType, HashFunc>& 
+HashMap<N, KeyType, ValueType, HashFunc>::operator=(const HashMap &other) {
+    if (this == &other) return *this;
+    for (size_t i = 0; i < N; ++i) {
+        buckets[i] = other.buckets[i];
+    }
+    return *this;
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+HashMap<N, KeyType, ValueType, HashFunc>& 
+HashMap<N, KeyType, ValueType, HashFunc>::operator=(HashMap &&other) noexcept {
+    if (this == &other) return *this;
+    for (size_t i = 0; i < N; ++i) {
+        buckets[i] = static_cast<LinkedList<KeyType, ValueType>&&>(other.buckets[i]);
+    }
+    return *this;
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+void HashMap<N, KeyType, ValueType, HashFunc>::insert(const KeyType &key, const ValueType &value) {
+    size_t idx = hash(key) % N;
+    buckets[idx].insert(key, value);
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+void HashMap<N, KeyType, ValueType, HashFunc>::erase(const KeyType &key) {
+    size_t idx = hash(key) % N;
+    buckets[idx].erase(key);
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+void HashMap<N, KeyType, ValueType, HashFunc>::clear() {
+    for (size_t i = 0; i < N; ++i) {
+        buckets[i].clear();
+    }
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+const ValueType& HashMap<N, KeyType, ValueType, HashFunc>::at(const KeyType &key) const {
+    size_t idx = hash(key) % N;
+    return buckets[idx].at(key);
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+ValueType& HashMap<N, KeyType, ValueType, HashFunc>::at(const KeyType &key) {
+    size_t idx = hash(key) % N;
+    return buckets[idx].at(key);
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+ValueType& HashMap<N, KeyType, ValueType, HashFunc>::operator[](const KeyType &key) {
+    size_t idx = hash(key) % N;
+    ValueType* val = buckets[idx].find(key);
+    
+    if (val) {
+        return *val;
+    }
+    
+    buckets[idx].insert(key, ValueType{});
+    return *(buckets[idx].find(key));
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+bool HashMap<N, KeyType, ValueType, HashFunc>::operator==(const HashMap &other) const {
+    for (size_t i = 0; i < N; ++i) {
+        if (buckets[i] != other.buckets[i]) return false;
+    }
+    return true;
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+bool HashMap<N, KeyType, ValueType, HashFunc>::operator!=(const HashMap &other) const {
+    return !(*this == other);
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+bool HashMap<N, KeyType, ValueType, HashFunc>::contains(const KeyType &key) const {
+    size_t idx = hash(key) % N;
+    return buckets[idx].contains(key);
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+bool HashMap<N, KeyType, ValueType, HashFunc>::empty() const {
+    return size() == 0;
+}
+
+template <size_t N, typename KeyType, typename ValueType, typename HashFunc>
+size_t HashMap<N, KeyType, ValueType, HashFunc>::size() const {
+    size_t total_size = 0;
+    for (size_t i = 0; i < N; ++i) {
+        total_size += buckets[i].size();
+    }
+    return total_size;
+}
 
 // ---------- UnComment the macros as you go on, this allows for partial submissions ----------///
 // #define TEST_CASE_1
